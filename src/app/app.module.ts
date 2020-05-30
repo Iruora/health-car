@@ -7,6 +7,7 @@ import { AngularFireAuthModule } from '@angular/fire/auth';
 import { AngularFireModule } from '@angular/fire';
 import { config } from 'process';
 import { AngularFirestoreModule } from '@angular/fire/firestore';
+import { UserProfileComponent } from './user-profile/user-profile.component';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyCg-asvJOJKAnIsb2h6fX-Thi_gmaLxAZA',
@@ -21,7 +22,8 @@ const firebaseConfig = {
 
 @NgModule({
   declarations: [
-    AppComponent
+    AppComponent,
+    UserProfileComponent
   ],
   imports: [
     BrowserModule,
