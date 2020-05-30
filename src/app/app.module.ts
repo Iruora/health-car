@@ -3,6 +3,21 @@ import { NgModule } from '@angular/core';
 
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
+import { AngularFireAuthModule } from '@angular/fire/auth';
+import { AngularFireModule } from '@angular/fire';
+import { config } from 'process';
+import { AngularFirestoreModule } from '@angular/fire/firestore';
+
+const firebaseConfig = {
+  apiKey: 'AIzaSyCg-asvJOJKAnIsb2h6fX-Thi_gmaLxAZA',
+  authDomain: 'healthcat-cb472.firebaseapp.com',
+  databaseURL: 'https://healthcat-cb472.firebaseio.com',
+  projectId: 'healthcat-cb472',
+  storageBucket: 'healthcat-cb472.appspot.com',
+  messagingSenderId: '403911555310',
+  appId: '1:403911555310:web:8a803259218d39ec6f9bff',
+  measurementId: 'G-R702Y3QLQ0'
+};
 
 @NgModule({
   declarations: [
@@ -10,7 +25,10 @@ import { AppComponent } from './app.component';
   ],
   imports: [
     BrowserModule,
-    AppRoutingModule
+    AppRoutingModule,
+    AngularFireModule.initializeApp(firebaseConfig),
+    AngularFirestoreModule,
+    AngularFireAuthModule,
   ],
   providers: [],
   bootstrap: [AppComponent]
