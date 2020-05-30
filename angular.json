@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
-  "version": 1, 
+  "version": 1,
   "newProjectRoot": "projects",
   "projects": {
     "health-car": {
@@ -123,6 +123,10 @@
           }
         }
       }
-    }},
-  "defaultProject": "health-car"
+    }
+  },
+  "defaultProject": "health-car",
+  "cli": {
+    "analytics": "542df2b4-fcc9-4d2a-a56a-4497bba6daf5"
+  }
 }
