@@ -8,6 +8,7 @@ import { AngularFireModule } from '@angular/fire';
 import { config } from 'process';
 import { AngularFirestoreModule } from '@angular/fire/firestore';
 import { UserProfileComponent } from './user-profile/user-profile.component';
+import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyCg-asvJOJKAnIsb2h6fX-Thi_gmaLxAZA',
@@ -31,6 +32,7 @@ const firebaseConfig = {
     AngularFireModule.initializeApp(firebaseConfig),
     AngularFirestoreModule,
     AngularFireAuthModule,
+    FontAwesomeModule,
   ],
   providers: [],
   bootstrap: [AppComponent]
