@@ -10,5 +10,4 @@ import { faGoogle } from '@fortawesome/free-brands-svg-icons';
 export class UserProfileComponent {
   public googleIcon = faGoogle;
   constructor(public auth: AuthService) { }
-
 }

@@ -5,10 +5,14 @@ import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
 import { AngularFireAuthModule } from '@angular/fire/auth';
 import { AngularFireModule } from '@angular/fire';
-import { config } from 'process';
+import { AgGridModule } from 'ag-grid-angular';
 import { AngularFirestoreModule } from '@angular/fire/firestore';
 import { UserProfileComponent } from './user-profile/user-profile.component';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { HomeComponent } from './home/home.component';
+import { LoginComponent } from './login/login.component';
+import { FormsModule } from '@angular/forms';
+import { SpinnerComponent } from './spinner/spinner.component';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyCg-asvJOJKAnIsb2h6fX-Thi_gmaLxAZA',
@@ -24,7 +28,10 @@ const firebaseConfig = {
 @NgModule({
   declarations: [
     AppComponent,
-    UserProfileComponent
+    UserProfileComponent,
+    HomeComponent,
+    LoginComponent,
+    SpinnerComponent
   ],
   imports: [
     BrowserModule,
@@ -33,6 +40,8 @@ const firebaseConfig = {
     AngularFirestoreModule,
     AngularFireAuthModule,
     FontAwesomeModule,
+    FormsModule,
+    AgGridModule.withComponents([]),
   ],
   providers: [],
   bootstrap: [AppComponent]

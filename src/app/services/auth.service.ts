@@ -1,14 +1,14 @@
 import { Injectable } from '@angular/core';
-import { Router } from "@angular/router";
+import { Router } from '@angular/router';
 
-import { auth, User as FirebaseUser } from "firebase/app";
-import { AngularFireAuth } from "@angular/fire/auth";
+import { auth, User as FirebaseUser } from 'firebase/app';
+import { AngularFireAuth } from '@angular/fire/auth';
 
-import { AngularFirestore, AngularFirestoreDocument } from "@angular/fire/firestore";
+import { AngularFirestore, AngularFirestoreDocument } from '@angular/fire/firestore';
 import { Observable, of } from 'rxjs';
 import { User } from './user.model';
 
-import { switchMap } from "rxjs/operators";
+import { switchMap } from 'rxjs/operators';
 
 @Injectable({
   providedIn: 'root'
@@ -16,7 +16,7 @@ import { switchMap } from "rxjs/operators";
 export class AuthService {
   public user$: Observable<User>;
 
-  constructor(private afAuth: AngularFireAuth, private afs: AngularFirestore, private router: Router) { 
+  constructor(private afAuth: AngularFireAuth, private afs: AngularFirestore, private router: Router) {
     this.user$ = this.afAuth.authState.pipe(
       switchMap( user => {
         return user ? this.afs.doc<User>(`users/${user.uid}`).valueChanges() : of(null);
@@ -31,7 +31,6 @@ export class AuthService {
   }
   updateUserData({uid, email, displayName, photoURL}: User) {
     const userRef: AngularFirestoreDocument<User> = this.afs.doc<User>(`users/${uid}`);
-    
     const data = {
       uid,
       email,

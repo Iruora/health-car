@@ -1,0 +1,2 @@
+*.json
+projects/nwa-uikit-web/src/lib/ts-rules/*.js

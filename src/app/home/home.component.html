@@ -1,0 +1,36 @@
+<!-- <ag-grid-angular
+    style="width: 100%; height: 100vh;"
+    class="ag-theme-alpine"
+    [rowData]="rowData$ | async"
+    [columnDefs]="columnDefs"
+>
+</ag-grid-angular> -->
+<h2>Fuel History</h2>
+<div *ngIf="rowData$ | async; then datagrid else spinner"></div>
+<ng-template #spinner>
+  <app-spinner></app-spinner>
+</ng-template>
+
+<ng-template #datagrid>
+  <table>
+    <thead>
+      <tr>
+        <th *ngFor="let columnDef of columnDefs">{{columnDef.field}}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let item of (rowData$ | async)">
+        <td>
+          {{item.volume}}
+        </td>
+        <td>
+          {{item.kilometres}}
+        </td>
+        <td>
+          {{item.date.toDate().toLocaleDateString()}}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+</ng-template>

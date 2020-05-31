@@ -1,0 +1,8 @@
+<div *ngIf="!(user$ | async)">
+  <h3>Howdy, GUEST</h3>
+  <p>Login to get started...</p>
+
+  <button (click)="auth.googleSignin()" class="btn-login">
+    <fa-icon [icon]="googleIcon"></fa-icon> Connect Google
+  </button>
+</div>
