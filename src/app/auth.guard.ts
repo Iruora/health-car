@@ -14,7 +14,7 @@ export class AuthGuard implements CanActivate {
     next: ActivatedRouteSnapshot,
     state: RouterStateSnapshot): Observable<boolean> {
     return this.auth.user$.pipe(map(user => !!user), tap(loggedIn => {
-      this.router.navigateByUrl('/login');
+      if (!loggedIn) {this.router.navigateByUrl('/login'); }
     }));
   }
 }

@@ -1,0 +1,12 @@
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th, td {
+  text-align: left;
+  padding: 8px;
+}
+
+thead > tr {background-color: #121211; color: white;}
+tbody > tr:nth-child(odd) {background-color: #e4e4e4;}
