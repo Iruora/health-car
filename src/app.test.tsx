@@ -4,13 +4,13 @@ import { App } from './app';
 import { db } from './lib/db';
 
 async function addFillup(date: string, km: string, litres: string, total: string) {
-  fireEvent.click(await screen.findByText('+ Add a fill-up'));
-  fireEvent.input(screen.getByLabelText('Date'), { target: { value: date } });
+  fireEvent.click(await screen.findByText('Add a fill-up'));
+  fireEvent.input(await screen.findByLabelText('Date'), { target: { value: date } });
   fireEvent.input(screen.getByLabelText('Odometer (km)'), { target: { value: km } });
   fireEvent.input(screen.getByLabelText('Litres'), { target: { value: litres } });
   fireEvent.input(screen.getByLabelText(/Total paid/), { target: { value: total } });
-  fireEvent.click(screen.getByText('Save'));
-  await screen.findByText('+ Add a fill-up');
+  fireEvent.click(screen.getByText('Save fill-up'));
+  await screen.findByText('Add a fill-up');
 }
 
 describe('App', () => {
@@ -20,7 +20,13 @@ describe('App', () => {
     await db.fillups.clear();
     await db.cars.clear();
     window.location.hash = '';
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
   });
 
   it('logs two full tanks and shows the consumption between them', async () => {
@@ -31,16 +37,16 @@ describe('App', () => {
     await addFillup('2026-11-15', '152600', '39,6', '71,28');
 
     await waitFor(() => expect(screen.getAllByText('6.60').length).toBeGreaterThan(0));
-    expect(screen.getByText(/L\/100 km over 600 km/)).toBeTruthy();
+    expect(screen.getByText('over 600 km')).toBeTruthy();
     expect(await db.fillups.count()).toBe(2);
   });
 
   it('blocks saving without the odometer', async () => {
     render(<App />);
-    fireEvent.click(await screen.findByText('+ Add a fill-up'));
-    fireEvent.input(screen.getByLabelText('Litres'), { target: { value: '30' } });
+    fireEvent.click(await screen.findByText('Add a fill-up'));
+    fireEvent.input(await screen.findByLabelText('Litres'), { target: { value: '30' } });
     fireEvent.input(screen.getByLabelText(/Total paid/), { target: { value: '54' } });
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('Save fill-up'));
     expect(await screen.findByText('Enter the odometer reading in km.')).toBeTruthy();
     expect(await db.fillups.count()).toBe(0);
   });
@@ -52,13 +58,27 @@ describe('Consumption alerts', () => {
     await db.fillups.clear();
     await db.cars.clear();
     window.location.hash = '';
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
   });
 
   async function seed(values: number[]) {
     const { ensureCar } = await import('./lib/db');
     const car = await ensureCar();
-    await db.fillups.add({ carId: car.id!, date: '2026-01-01', odometer: 10000, litres: 30, totalPrice: 54, full: true, missedPrevious: false });
+    await db.fillups.add({
+      carId: car.id!,
+      date: '2026-01-01',
+      odometer: 10000,
+      litres: 30,
+      totalPrice: 54,
+      full: true,
+      missedPrevious: false,
+    });
     for (const [i, v] of values.entries()) {
       await db.fillups.add({
         carId: car.id!,
@@ -80,9 +100,9 @@ describe('Consumption alerts', () => {
 
     fireEvent.click(screen.getByText('Add a trip tag'));
     fireEvent.click(await screen.findByText('roof box'));
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('Save fill-up'));
 
-    await screen.findByText('+ Add a fill-up');
+    await screen.findByText('Add a fill-up');
     await waitFor(() => expect(screen.queryByText('Higher consumption on the last tank')).toBeNull());
     const last = await db.fillups.orderBy('odometer').last();
     expect(last?.tags).toEqual(['roof box']);
@@ -95,5 +115,52 @@ describe('Consumption alerts', () => {
     await waitFor(() => expect(screen.queryByText('Higher consumption on the last tank')).toBeNull());
     const last = await db.fillups.orderBy('odometer').last();
     expect(last?.dismissedAlerts).toEqual(['spike']);
+  });
+});
+
+describe('Layout and theme', () => {
+  afterEach(() => cleanup());
+  beforeEach(async () => {
+    await db.fillups.clear();
+    await db.cars.clear();
+    localStorage.clear();
+    window.location.hash = '';
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+
+  it('switches between light and dark and remembers the choice', async () => {
+    const { applyTheme } = await import('./lib/theme');
+    applyTheme();
+    render(<App />);
+    const toggle = (await screen.findAllByLabelText(/Switch to (light|dark) theme/))[0];
+    const before = document.documentElement.dataset.theme;
+    fireEvent.click(toggle);
+    const after = document.documentElement.dataset.theme;
+    expect(after).not.toBe(before);
+    expect(localStorage.getItem('health-car-theme')).toBe(after);
+  });
+
+  it('opens a fill-up for editing when its row is tapped, and deletes it from there', async () => {
+    render(<App />);
+    await addFillup('2026-11-01', '152000', '30', '54');
+    fireEvent.click(await screen.findByRole('button', { name: /152,000 km/ }));
+    expect(await screen.findByText(/Edit the fill-up of/)).toBeTruthy();
+    vi.stubGlobal('confirm', () => true);
+    fireEvent.click(screen.getByText('Delete'));
+    await waitFor(async () => expect(await db.fillups.count()).toBe(0));
+    expect(await screen.findByText('No fill-ups yet.')).toBeTruthy();
+  });
+
+  it('shows every section in the navigation', async () => {
+    render(<App />);
+    const nav = await screen.findByRole('navigation', { name: 'Sections' });
+    for (const label of ['Fill-ups', 'Consumption', 'Car', 'Backup']) expect(nav.textContent).toContain(label);
+    expect(screen.getByLabelText('Add a fill-up')).toBeTruthy();
   });
 });

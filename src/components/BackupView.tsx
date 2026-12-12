@@ -4,6 +4,7 @@ import { sortFillups } from '../lib/calc';
 import { db } from '../lib/db';
 import type { Car, Fillup } from '../lib/model';
 import { todayIso } from '../lib/numbers';
+import { Icon } from './Icon';
 
 interface Props {
   car: Car;
@@ -57,17 +58,18 @@ export function BackupView({ car, fillups }: Props) {
   }
 
   return (
-    <section>
+    <section class="form-wrap">
       <div class="card">
         <h2>Back up</h2>
         <p class="hint">
           Everything is stored only on this device. Export a backup now and then, and after a batch of fill-ups.
         </p>
-        <div class="actions start">
-          <button class="primary" onClick={exportJson}>
+        <div class="actions">
+          <button class="btn primary" onClick={exportJson}>
+            <Icon name="backup" size={20} />
             Download full backup (JSON)
           </button>
-          <button class="secondary" onClick={exportCsv} disabled={!fillups.length}>
+          <button class="btn outline" onClick={exportCsv} disabled={!fillups.length}>
             Download fill-ups (CSV)
           </button>
         </div>
@@ -75,18 +77,22 @@ export function BackupView({ car, fillups }: Props) {
 
       <div class="card">
         <h2>Restore or import</h2>
-        <label class="file">
-          <span>Restore a full backup (replaces everything)</span>
-          <input type="file" accept="application/json,.json" onChange={importJson} />
-        </label>
-        <label class="file">
-          <span>Import fill-ups from a CSV (adds to the log)</span>
-          <input type="file" accept="text/csv,.csv" onChange={importCsv} />
-        </label>
+        <div class="actions">
+          <label class="btn tonal file-btn">
+            <Icon name="upload" size={20} />
+            Restore a full backup (replaces everything)
+            <input type="file" accept="application/json,.json" onChange={importJson} />
+          </label>
+          <label class="btn outline file-btn">
+            <Icon name="upload" size={20} />
+            Import fill-ups from a CSV (adds to the log)
+            <input type="file" accept="text/csv,.csv" onChange={importCsv} />
+          </label>
+        </div>
         <p class="hint">
-          CSV columns: date, odometer_km, litres, total_price, and optionally full_tank, missed_previous, station, note, and tags (separated by |).
-          Dates can be 2026-12-12 or 12/12/2026, decimals can use a comma, and the separator can be a comma or a
-          semicolon.
+          CSV columns: date, odometer_km, litres, total_price, and optionally full_tank, missed_previous, station, note,
+          and tags (separated by |). Dates can be 2026-12-12 or 12/12/2026, decimals can use a comma, and the separator
+          can be a comma or a semicolon.
         </p>
         {message && (
           <p class={message.kind === 'ok' ? 'notice ok' : 'notice error'} role="status">

@@ -12,13 +12,17 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        // Latin fonts are cached for offline use in the car; other scripts load on demand.
+        globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-*.woff2', '**/*-latin-ext-*.woff2'],
+      },
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: "Health'car",
         short_name: "Health'car",
         description: 'Fuel log, consumption alerts and maintenance reminders for your car.',
         lang: 'en',
-        theme_color: '#1f6feb',
+        theme_color: '#0d1117',
         background_color: '#0f1419',
         display: 'standalone',
         orientation: 'any',

@@ -2,8 +2,17 @@ import { useState } from 'preact/hooks';
 import { db } from '../lib/db';
 import type { Car, FuelType } from '../lib/model';
 import { parseNumber } from '../lib/numbers';
+import { setThemePref, useTheme, type ThemePref } from '../lib/theme';
+import { Icon } from './Icon';
+
+const THEMES: [ThemePref, string][] = [
+  ['system', 'Automatic'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+];
 
 export function CarView({ car }: { car: Car }) {
+  const { pref } = useTheme();
   const [form, setForm] = useState({
     name: car.name,
     make: car.make,
@@ -39,58 +48,82 @@ export function CarView({ car }: { car: Car }) {
   }
 
   return (
-    <form class="card form" onSubmit={save}>
-      <h2>Car</h2>
-      <div class="grid2">
-        <label>
-          Name
-          <input value={form.name} onInput={set('name')} />
-        </label>
-        <label>
-          Fuel
-          <select value={form.fuelType} onChange={(e) => setForm({ ...form, fuelType: e.currentTarget.value as FuelType })}>
-            <option value="petrol">Petrol</option>
-            <option value="diesel">Diesel</option>
-            <option value="lpg">LPG</option>
-            <option value="other">Other</option>
-          </select>
-        </label>
-        <label>
-          Make
-          <input value={form.make} onInput={set('make')} />
-        </label>
-        <label>
-          Model
-          <input value={form.model} onInput={set('model')} />
-        </label>
-        <label>
-          Year
-          <input inputMode="numeric" value={form.year} onInput={set('year')} />
-        </label>
-        <label>
-          Tank (litres)
-          <input inputMode="decimal" value={form.tankLitres} onInput={set('tankLitres')} />
-        </label>
-        <label>
-          Currency
-          <input value={form.currency} maxLength={3} onInput={set('currency')} />
-        </label>
-        <label>
-          Alert when a tank is this % above usual
-          <input inputMode="numeric" value={form.threshold} onInput={set('threshold')} />
-        </label>
+    <section>
+      <form class="card form form-wrap" onSubmit={save}>
+        <h2>Your car</h2>
+        <div class="fields">
+          <label class="field">
+            Name
+            <input value={form.name} onInput={set('name')} />
+          </label>
+          <label class="field">
+            Fuel
+            <select
+              value={form.fuelType}
+              onChange={(e) => setForm({ ...form, fuelType: e.currentTarget.value as FuelType })}
+            >
+              <option value="petrol">Petrol</option>
+              <option value="diesel">Diesel</option>
+              <option value="lpg">LPG</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label class="field">
+            Make
+            <input value={form.make} onInput={set('make')} />
+          </label>
+          <label class="field">
+            Model
+            <input value={form.model} onInput={set('model')} />
+          </label>
+          <label class="field">
+            Year
+            <input inputMode="numeric" value={form.year} onInput={set('year')} />
+          </label>
+          <label class="field">
+            Tank (litres)
+            <input inputMode="decimal" value={form.tankLitres} onInput={set('tankLitres')} />
+          </label>
+          <label class="field">
+            Currency
+            <input value={form.currency} maxLength={3} onInput={set('currency')} />
+          </label>
+          <label class="field">
+            Alert when a tank is this % above usual
+            <input inputMode="numeric" value={form.threshold} onInput={set('threshold')} />
+          </label>
+        </div>
+        <p class="hint">
+          Usual consumption is the median of your previous 6 tanks. A slow drift is flagged at two thirds of this
+          figure, when 3 tanks in a row sit above the usual level.
+        </p>
+        <p class="hint">
+          The tank size is only used to flag a fill-up that looks too big. Check it in the owner's manual.
+        </p>
+        <div class="actions end">
+          {saved && (
+            <span class="saved" role="status">
+              <Icon name="check" size={18} />
+              Saved
+            </span>
+          )}
+          <button type="submit" class="btn primary">
+            Save
+          </button>
+        </div>
+      </form>
+
+      <div class="card form-wrap">
+        <h2>Appearance</h2>
+        <div class="segmented" role="group" aria-label="Theme">
+          {THEMES.map(([id, label]) => (
+            <button key={id} aria-pressed={pref === id} onClick={() => setThemePref(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <p class="hint">Automatic follows the phone or head unit. Dark is easier on the eyes when driving at night.</p>
       </div>
-      <p class="hint">
-        Usual consumption is the median of your previous 6 tanks. A slow drift is flagged at two thirds of this
-        figure, when 3 tanks in a row sit above the usual level.
-      </p>
-      <p class="hint">The tank size is only used to flag a fill-up that looks too big. Check it in the owner's manual.</p>
-      <div class="actions">
-        {saved && <span class="saved">Saved</span>}
-        <button type="submit" class="primary">
-          Save
-        </button>
-      </div>
-    </form>
+    </section>
   );
 }
