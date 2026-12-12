@@ -45,3 +45,55 @@ describe('App', () => {
     expect(await db.fillups.count()).toBe(0);
   });
 });
+
+describe('Consumption alerts', () => {
+  afterEach(() => cleanup());
+  beforeEach(async () => {
+    await db.fillups.clear();
+    await db.cars.clear();
+    window.location.hash = '';
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  });
+
+  async function seed(values: number[]) {
+    const { ensureCar } = await import('./lib/db');
+    const car = await ensureCar();
+    await db.fillups.add({ carId: car.id!, date: '2026-01-01', odometer: 10000, litres: 30, totalPrice: 54, full: true, missedPrevious: false });
+    for (const [i, v] of values.entries()) {
+      await db.fillups.add({
+        carId: car.id!,
+        date: `2026-02-${String(i + 2).padStart(2, '0')}`,
+        odometer: 10000 + 500 * (i + 1),
+        litres: v * 5,
+        totalPrice: v * 9,
+        full: true,
+        missedPrevious: false,
+      });
+    }
+  }
+
+  it('shows an alert for a high tank, then clears it when tagged', async () => {
+    await seed([6.5, 6.4, 6.6, 6.5, 7.8]);
+    render(<App />);
+    expect(await screen.findByText('Higher consumption on the last tank')).toBeTruthy();
+    expect(screen.getByText(/20% above your usual 6.50/)).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Add a trip tag'));
+    fireEvent.click(await screen.findByText('roof box'));
+    fireEvent.click(screen.getByText('Save'));
+
+    await screen.findByText('+ Add a fill-up');
+    await waitFor(() => expect(screen.queryByText('Higher consumption on the last tank')).toBeNull());
+    const last = await db.fillups.orderBy('odometer').last();
+    expect(last?.tags).toEqual(['roof box']);
+  });
+
+  it('remembers a dismissal', async () => {
+    await seed([6.5, 6.4, 6.6, 6.5, 7.8]);
+    render(<App />);
+    fireEvent.click(await screen.findByText('Dismiss'));
+    await waitFor(() => expect(screen.queryByText('Higher consumption on the last tank')).toBeNull());
+    const last = await db.fillups.orderBy('odometer').last();
+    expect(last?.dismissedAlerts).toEqual(['spike']);
+  });
+});

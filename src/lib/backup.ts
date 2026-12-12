@@ -50,7 +50,7 @@ export async function restoreBackup(database: HealthCarDb, backup: Backup): Prom
   });
 }
 
-const CSV_COLUMNS = ['date', 'odometer_km', 'litres', 'total_price', 'full_tank', 'missed_previous', 'station', 'note'] as const;
+const CSV_COLUMNS = ['date', 'odometer_km', 'litres', 'total_price', 'full_tank', 'missed_previous', 'station', 'note', 'tags'] as const;
 
 function csvCell(value: string | number | boolean | undefined): string {
   const s = value == null ? '' : String(value);
@@ -61,7 +61,7 @@ export function fillupsToCsv(fillups: readonly Fillup[]): string {
   const rows = [CSV_COLUMNS.join(',')];
   for (const f of fillups) {
     rows.push(
-      [f.date, f.odometer, f.litres, f.totalPrice, f.full ? 'yes' : 'no', f.missedPrevious ? 'yes' : 'no', f.station, f.note]
+      [f.date, f.odometer, f.litres, f.totalPrice, f.full ? 'yes' : 'no', f.missedPrevious ? 'yes' : 'no', f.station, f.note, f.tags?.join('|')]
         .map(csvCell)
         .join(','),
     );
@@ -126,6 +126,7 @@ const HEADER_ALIASES: Record<string, (typeof CSV_COLUMNS)[number]> = {
   station: 'station',
   note: 'note',
   notes: 'note',
+  tags: 'tags',
 };
 
 function parseBool(s: string | undefined, fallback: boolean): boolean {
@@ -173,6 +174,10 @@ export function csvToFillups(text: string, carId: number): CsvImportResult {
     }
     const station = col(r, 'station')?.trim();
     const note = col(r, 'note')?.trim();
+    const tags = (col(r, 'tags') ?? '')
+      .split('|')
+      .map((t) => t.trim())
+      .filter(Boolean);
     fillups.push({
       carId,
       date,
@@ -183,6 +188,7 @@ export function csvToFillups(text: string, carId: number): CsvImportResult {
       missedPrevious: parseBool(col(r, 'missed_previous'), false),
       ...(station ? { station } : {}),
       ...(note ? { note } : {}),
+      ...(tags.length ? { tags } : {}),
     });
   });
   return { fillups, errors };

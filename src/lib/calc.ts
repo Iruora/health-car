@@ -21,12 +21,14 @@ export function computeSegments(fillups: readonly Fillup[]): Segment[] {
   let litres = 0;
   let cost = 0;
   let broken = false;
+  let tags = new Set<string>();
 
   for (const f of sorted) {
     if (start) {
       litres += f.litres;
       cost += f.totalPrice;
       if (f.missedPrevious) broken = true;
+      for (const t of f.tags ?? []) tags.add(t);
     }
     if (!f.full) continue;
     if (start && !broken) {
@@ -41,6 +43,7 @@ export function computeSegments(fillups: readonly Fillup[]): Segment[] {
           cost,
           lPer100km: (litres / distanceKm) * 100,
           costPerKm: cost / distanceKm,
+          tags: [...tags],
         });
       }
     }
@@ -48,6 +51,7 @@ export function computeSegments(fillups: readonly Fillup[]): Segment[] {
     litres = 0;
     cost = 0;
     broken = false;
+    tags = new Set();
   }
   return segments;
 }

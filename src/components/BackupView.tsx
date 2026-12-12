@@ -84,7 +84,7 @@ export function BackupView({ car, fillups }: Props) {
           <input type="file" accept="text/csv,.csv" onChange={importCsv} />
         </label>
         <p class="hint">
-          CSV columns: date, odometer_km, litres, total_price, and optionally full_tank, missed_previous, station, note.
+          CSV columns: date, odometer_km, litres, total_price, and optionally full_tank, missed_previous, station, note, and tags (separated by |).
           Dates can be 2026-12-12 or 12/12/2026, decimals can use a comma, and the separator can be a comma or a
           semicolon.
         </p>

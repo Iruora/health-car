@@ -8,7 +8,7 @@ All data stays on the device (IndexedDB). Use **Backup** in the app to export it
 
 ## Status
 
-Step 1 of 5, the fuel log:
+Steps 1 and 2 of 5: the fuel log and consumption-change alerts.
 
 - Car profile (name, fuel, tank size, currency)
 - Fill-ups: date, odometer, litres, total paid, full tank or partial, "missed one before", station, note
@@ -19,7 +19,12 @@ Step 1 of 5, the fuel log:
 - JSON backup and restore, CSV export and import
 - Works offline and installs from Chrome ("Add to home screen" / "Install app")
 
-Next: consumption-change alerts (step 2), maintenance reminders (step 3), OBD-II over Web Bluetooth (step 4),
+- Trip tags on each fill-up (city, motorway, cold weather, roof box…)
+- Alerts when a tank is 15% or more above the usual (median of the previous 6 tanks; threshold set on the Car tab)
+- Drift alerts when 3 tanks in a row sit clearly above the usual level
+- A tagged tank counts as explained; any alert can be dismissed
+
+Next: maintenance reminders (step 3), OBD-II over Web Bluetooth (step 4),
 a car mode for the head unit (step 5).
 
 ## Develop

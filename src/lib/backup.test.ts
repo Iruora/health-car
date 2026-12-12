@@ -4,7 +4,7 @@ import { DEFAULT_CAR, HealthCarDb, ensureCar } from './db';
 import type { Fillup } from './model';
 
 const sample: Fillup[] = [
-  { carId: 1, date: '2026-01-01', odometer: 10000, litres: 30.5, totalPrice: 55.2, full: true, missedPrevious: false, station: 'Total, Lyon' },
+  { carId: 1, date: '2026-01-01', odometer: 10000, litres: 30.5, totalPrice: 55.2, full: true, missedPrevious: false, station: 'Total, Lyon', tags: ['motorway', 'roof box'] },
   { carId: 1, date: '2026-01-10', odometer: 10480, litres: 12, totalPrice: 21.6, full: false, missedPrevious: false, note: 'said "hi"' },
 ];
 
