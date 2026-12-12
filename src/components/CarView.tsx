@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { db } from '../lib/db';
-import type { Car, FuelType } from '../lib/model';
+import type { Car, Fillup, FuelType } from '../lib/model';
+import { BackupView } from './BackupView';
 import { parseNumber } from '../lib/numbers';
 import { setThemePref, useTheme, type ThemePref } from '../lib/theme';
 import { Icon } from './Icon';
@@ -11,7 +12,7 @@ const THEMES: [ThemePref, string][] = [
   ['dark', 'Dark'],
 ];
 
-export function CarView({ car }: { car: Car }) {
+export function CarView({ car, fillups }: { car: Car; fillups: Fillup[] }) {
   const { pref } = useTheme();
   const [form, setForm] = useState({
     name: car.name,
@@ -123,6 +124,10 @@ export function CarView({ car }: { car: Car }) {
           ))}
         </div>
         <p class="hint">Automatic follows the phone or head unit. Dark is easier on the eyes when driving at night.</p>
+      </div>
+
+      <div id="backup" class="backup-wrap">
+        <BackupView car={car} fillups={fillups} />
       </div>
     </section>
   );

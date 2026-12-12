@@ -6,13 +6,16 @@ import { formatDay, formatMoney, formatNumber } from '../lib/numbers';
 import { AlertCard } from './AlertCard';
 import { FillupForm } from './FillupForm';
 import { Icon } from './Icon';
+import { statusLine, type ServiceStatus } from '../lib/service';
 
 interface Props {
   car: Car;
   fillups: Fillup[];
+  /** Service items past their km or date limit. */
+  overdue?: ServiceStatus[];
 }
 
-export function LogView({ car, fillups }: Props) {
+export function LogView({ car, fillups, overdue = [] }: Props) {
   const [editing, setEditing] = useState<Fillup | null>(null);
   const sorted = useMemo(() => sortFillups(fillups).reverse(), [fillups]);
   const analysis = useMemo(() => analyze(fillups, car.alertThresholdPct), [fillups, car.alertThresholdPct]);
@@ -70,6 +73,25 @@ export function LogView({ car, fillups }: Props) {
             </div>
           </div>
         </a>
+
+        {overdue.length > 0 && (
+          <section class="alert-card strong" role="alert">
+            <div class="alert-head">
+              <Icon name="wrench" />
+              <div>
+                <h2>
+                  {overdue.length === 1 ? `${overdue[0].item.name} is overdue` : `${overdue.length} service items are overdue`}
+                </h2>
+                <p>{overdue.map((o) => (overdue.length === 1 ? statusLine(o) : `${o.item.name}: ${statusLine(o).toLowerCase()}`)).join(' · ')}.</p>
+              </div>
+            </div>
+            <div class="alert-actions alert-body">
+              <a class="btn primary" href={overdue.length === 1 ? `#/service/${overdue[0].item.id}` : '#/service'}>
+                Open service
+              </a>
+            </div>
+          </section>
+        )}
 
         {analysis.active.map((a) => (
           <AlertCard key={a.key} alert={a} onTag={editById} />
