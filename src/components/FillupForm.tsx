@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
+import { TRIP_TAGS } from '../lib/alerts';
 import { checkFillup } from '../lib/calc';
 import { db } from '../lib/db';
 import type { Car, Fillup } from '../lib/model';
@@ -20,6 +21,8 @@ export function FillupForm({ car, fillups, editing, onDone }: Props) {
   const [missed, setMissed] = useState(editing?.missedPrevious ?? false);
   const [station, setStation] = useState(editing?.station ?? '');
   const [note, setNote] = useState(editing?.note ?? '');
+  const [tags, setTags] = useState<string[]>(editing?.tags ?? []);
+  const toggleTag = (t: string) => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]);
   const [submitted, setSubmitted] = useState(false);
   const [acceptWarnings, setAcceptWarnings] = useState(false);
 
@@ -36,6 +39,8 @@ export function FillupForm({ car, fillups, editing, onDone }: Props) {
     missedPrevious: missed,
     station: station.trim() || undefined,
     note: note.trim() || undefined,
+    tags: tags.length ? tags : undefined,
+    dismissedAlerts: editing?.dismissedAlerts,
   };
   const issues = checkFillup(candidate, fillups, car.tankLitres);
   const errors = issues.filter((i) => i.level === 'error');
@@ -54,6 +59,8 @@ export function FillupForm({ car, fillups, editing, onDone }: Props) {
     if (record.id == null) delete record.id;
     if (!record.station) delete record.station;
     if (!record.note) delete record.note;
+    if (!record.tags) delete record.tags;
+    if (!record.dismissedAlerts) delete record.dismissedAlerts;
     await db.fillups.put(record);
     onDone();
   }
@@ -94,6 +101,24 @@ export function FillupForm({ car, fillups, editing, onDone }: Props) {
         <input type="checkbox" checked={missed} onChange={(e) => setMissed(e.currentTarget.checked)} />
         I forgot to log a fill-up before this one
       </label>
+      <fieldset class="tags">
+        <legend>
+          How was this tank driven? <span class="optional">since the last fill-up, optional</span>
+        </legend>
+        <div class="chips">
+          {TRIP_TAGS.map((t) => (
+            <button
+              type="button"
+              key={t}
+              class={tags.includes(t) ? 'chip on' : 'chip'}
+              aria-pressed={tags.includes(t)}
+              onClick={() => toggleTag(t)}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </fieldset>
       <div class="grid2">
         <label>
           Station <span class="optional">optional</span>

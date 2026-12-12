@@ -11,7 +11,11 @@ export interface Car {
   tankLitres?: number;
   /** ISO 4217 code, e.g. EUR. */
   currency: string;
+  /** Flag a tank this many percent above the usual consumption. Defaults to 15. */
+  alertThresholdPct?: number;
 }
+
+export type AlertKind = 'spike' | 'drift';
 
 export interface Fillup {
   id?: number;
@@ -29,6 +33,10 @@ export interface Fillup {
   missedPrevious: boolean;
   station?: string;
   note?: string;
+  /** How the tank this fill-up closes was driven: city, motorway, winter tyres… */
+  tags?: string[];
+  /** Alerts the person has looked at and dismissed for the tank this fill-up closes. */
+  dismissedAlerts?: AlertKind[];
 }
 
 /** One stretch of driving between two full tanks. */
@@ -42,6 +50,8 @@ export interface Segment {
   cost: number;
   lPer100km: number;
   costPerKm: number;
+  /** Tags of the fill-ups after the start, up to and including the end. */
+  tags: string[];
 }
 
 export interface Summary {
