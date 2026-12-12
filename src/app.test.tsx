@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/preact';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { db } from './lib/db';
 
@@ -14,6 +14,8 @@ async function addFillup(date: string, km: string, litres: string, total: string
 }
 
 describe('App', () => {
+  afterEach(() => cleanup());
+
   beforeEach(async () => {
     await db.fillups.clear();
     await db.cars.clear();
