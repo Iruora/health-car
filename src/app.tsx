@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { db, ensureCar } from './lib/db';
+import { db, ensureCar, ensureServiceItems } from './lib/db';
 import { useHashRoute, useLiveQuery } from './lib/hooks';
 import type { Car, Fillup } from './lib/model';
 import { setThemePref, useTheme } from './lib/theme';
@@ -7,27 +7,36 @@ import { Icon, type IconName } from './components/Icon';
 import { LogView } from './components/LogView';
 import { StatsView } from './components/StatsView';
 import { CarView } from './components/CarView';
-import { BackupView } from './components/BackupView';
 import { FillupForm } from './components/FillupForm';
+import { ServiceView } from './components/ServiceView';
+import { ServiceItemView } from './components/ServiceItemView';
+import { ServiceDoneForm } from './components/ServiceDoneForm';
+import { useService } from './lib/useService';
+import { needsAttention, type ServiceStatus } from './lib/service';
+import { buildIcs } from './lib/calendar';
+import { download } from './lib/backup';
+import { todayIso } from './lib/numbers';
 
 const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'log', label: 'Fill-ups', icon: 'fuel' },
   { id: 'stats', label: 'Consumption', icon: 'chart' },
+  { id: 'service', label: 'Service', icon: 'wrench' },
   { id: 'car', label: 'Car', icon: 'car' },
-  { id: 'backup', label: 'Backup', icon: 'backup' },
 ];
 
 const TITLES: Record<string, string> = {
   log: 'Fill-ups',
   add: 'New fill-up',
   stats: 'Consumption',
+  service: 'Service',
   car: 'Car',
-  backup: 'Backup',
+  backup: 'Car',
 };
 
 export function App() {
   const [rawRoute, go] = useHashRoute('log');
-  const route = rawRoute in TITLES ? rawRoute : 'log';
+  const [head, sub, action] = rawRoute.split('/');
+  const route = head in TITLES ? head : 'log';
   const [ready, setReady] = useState(false);
   const { theme } = useTheme();
 
@@ -38,7 +47,7 @@ export function App() {
   useEffect(() => {
     document.querySelector('.content')?.scrollTo?.(0, 0);
     window.scrollTo?.(0, 0);
-  }, [route]);
+  }, [rawRoute]);
 
   const car = useLiveQuery<Car | undefined>(() => db.cars.orderBy('id').first(), [], undefined);
   const fillups = useLiveQuery<Fillup[]>(
@@ -47,11 +56,32 @@ export function App() {
     [],
   );
 
+  useEffect(() => {
+    if (car && !car.serviceSeeded) ensureServiceItems(car);
+  }, [car]);
+
+  const service = useService(car, fillups);
+
   if (!ready || !car) return <div class="loading">Loading…</div>;
 
   const odometer = fillups.length ? Math.max(...fillups.map((f) => f.odometer)) : null;
   const subtitle = [car.name, odometer != null ? `${odometer.toLocaleString()} km` : null].filter(Boolean).join(' · ');
-  const active = route === 'add' ? 'log' : route;
+  const active = route === 'add' ? 'log' : route === 'backup' ? 'car' : route;
+  const attention = needsAttention(service.statuses);
+  const overdue = attention.filter((x) => x.state === 'overdue');
+
+  const itemStatus = route === 'service' && sub && sub !== 'new' ? service.statuses.find((x) => String(x.item.id) === sub) : undefined;
+  const serviceMode = route !== 'service' ? null : sub === 'new' ? 'new' : itemStatus ? (action === 'done' ? 'done' : 'item') : 'list';
+  const title =
+    serviceMode === 'new' ? 'New service item' : serviceMode === 'done' ? 'Log a service' : serviceMode === 'item' ? itemStatus!.item.name : TITLES[route];
+  const pageSubtitle = serviceMode === 'done' ? itemStatus!.item.name : subtitle;
+  const backHref = route === 'add' ? '#/log' : serviceMode === 'done' ? `#/service/${sub}` : serviceMode === 'item' || serviceMode === 'new' ? '#/service' : null;
+
+  function exportCalendar(only?: ServiceStatus) {
+    const list = only ? [only] : service.statuses;
+    const name = only ? only.item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'service';
+    download(`health-car-${name}-${todayIso()}.ics`, buildIcs(car!, list), 'text/calendar');
+  }
 
   return (
     <div class="shell">
@@ -63,6 +93,11 @@ export function App() {
           <a key={t.id} href={`#/${t.id}`} class="nav-item" aria-current={active === t.id ? 'page' : undefined}>
             <span class="nav-icon">
               <Icon name={t.icon} />
+              {t.id === 'service' && attention.length > 0 && (
+                <span class={overdue.length ? 'badge danger' : 'badge'} aria-label={`${attention.length} need attention`}>
+                  {attention.length}
+                </span>
+              )}
             </span>
             <span class="nav-label">{t.label}</span>
           </a>
@@ -78,15 +113,20 @@ export function App() {
 
       <div class="page">
         <header class="topbar">
-          {route === 'add' && (
-            <a href="#/log" class="icon-btn" aria-label="Back to fill-ups">
+          {backHref && (
+            <a href={backHref} class="icon-btn" aria-label="Back">
               <Icon name="back" />
             </a>
           )}
           <div class="topbar-text">
-            <h1>{TITLES[route]}</h1>
-            <span class="subtitle">{subtitle}</span>
+            <h1 class={title.length > 22 ? 'long' : undefined}>{title}</h1>
+            <span class="subtitle">{pageSubtitle}</span>
           </div>
+          {serviceMode === 'list' && service.statuses.some((x) => x.estimatedDate) && (
+            <button class="icon-btn topbar-cal" aria-label="Export reminders to my calendar" title="Export to calendar" onClick={() => exportCalendar()}>
+              <Icon name="calendar" />
+            </button>
+          )}
           <button
             class="icon-btn topbar-theme"
             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -101,12 +141,30 @@ export function App() {
             <FillupForm car={car} fillups={fillups} onDone={() => go('log')} />
           ) : route === 'stats' ? (
             <StatsView car={car} fillups={fillups} />
-          ) : route === 'car' ? (
-            <CarView car={car} />
-          ) : route === 'backup' ? (
-            <BackupView car={car} fillups={fillups} />
+          ) : route === 'car' || route === 'backup' ? (
+            <CarView car={car} fillups={fillups} />
+          ) : serviceMode === 'done' ? (
+            <ServiceDoneForm
+              key={sub}
+              car={car}
+              status={itemStatus!}
+              statuses={service.statuses}
+              ctx={service.ctx}
+              onDone={() => go(`service/${sub}`)}
+            />
+          ) : serviceMode === 'item' || serviceMode === 'new' ? (
+            <ServiceItemView
+              key={sub}
+              car={car}
+              status={itemStatus}
+              itemCount={service.items.length}
+              onExport={exportCalendar}
+              onClose={() => go('service')}
+            />
+          ) : route === 'service' ? (
+            <ServiceView car={car} statuses={service.statuses} onExport={() => exportCalendar()} />
           ) : (
-            <LogView car={car} fillups={fillups} />
+            <LogView car={car} fillups={fillups} overdue={overdue} />
           )}
         </main>
       </div>

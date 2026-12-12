@@ -1,9 +1,9 @@
-import type { Car, Fillup } from './model';
+import type { Car, Fillup, ServiceItem, ServiceRecord } from './model';
 import { parseNumber } from './numbers';
 import type { HealthCarDb } from './db';
 
 export const BACKUP_FORMAT = 'health-car-backup';
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 export interface Backup {
   format: typeof BACKUP_FORMAT;
@@ -11,6 +11,9 @@ export interface Backup {
   exportedAt: string;
   cars: Car[];
   fillups: Fillup[];
+  /** Added in version 2. */
+  serviceItems?: ServiceItem[];
+  serviceRecords?: ServiceRecord[];
 }
 
 export async function exportBackup(database: HealthCarDb, now = new Date()): Promise<Backup> {
@@ -20,6 +23,8 @@ export async function exportBackup(database: HealthCarDb, now = new Date()): Pro
     exportedAt: now.toISOString(),
     cars: await database.cars.toArray(),
     fillups: await database.fillups.toArray(),
+    serviceItems: await database.serviceItems.toArray(),
+    serviceRecords: await database.serviceRecords.toArray(),
   };
 }
 
@@ -42,11 +47,17 @@ export function parseBackup(text: string): Backup {
 
 /** Replaces everything in the database with the backup's contents. */
 export async function restoreBackup(database: HealthCarDb, backup: Backup): Promise<void> {
-  await database.transaction('rw', database.cars, database.fillups, async () => {
-    await database.fillups.clear();
-    await database.cars.clear();
-    await database.cars.bulkAdd(backup.cars);
+  const tables = [database.cars, database.fillups, database.serviceItems, database.serviceRecords];
+  await database.transaction('rw', tables, async () => {
+    await Promise.all(tables.map((t) => t.clear()));
+    // A version 1 backup has no service data: its cars get the default items again on next start.
+    const hasService = Array.isArray(backup.serviceItems);
+    await database.cars.bulkAdd(hasService ? backup.cars : backup.cars.map((c) => ({ ...c, serviceSeeded: false })));
     await database.fillups.bulkAdd(backup.fillups);
+    if (hasService) {
+      await database.serviceItems.bulkAdd(backup.serviceItems!);
+      await database.serviceRecords.bulkAdd(backup.serviceRecords ?? []);
+    }
   });
 }
 

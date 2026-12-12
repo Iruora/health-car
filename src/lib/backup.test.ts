@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { csvToFillups, exportBackup, fillupsToCsv, parseBackup, parseCsv, restoreBackup } from './backup';
-import { DEFAULT_CAR, HealthCarDb, ensureCar } from './db';
+import { DEFAULT_CAR, HealthCarDb, ensureCar, ensureServiceItems } from './db';
 import type { Fillup } from './model';
 
 const sample: Fillup[] = [
@@ -73,6 +73,32 @@ describe('JSON backup', () => {
     await restoreBackup(other, parseBackup(JSON.stringify(backup)));
     expect(await other.fillups.toArray()).toEqual(await database.fillups.toArray());
     expect(await other.cars.toArray()).toEqual(await database.cars.toArray());
+  });
+
+  it('creates the default service items once, and carries them and their history in the backup', async () => {
+    const car = await ensureCar(database);
+    await ensureServiceItems(car, database);
+    await ensureServiceItems((await database.cars.get(car.id!))!, database);
+    const items = await database.serviceItems.toArray();
+    expect(items.length).toBeGreaterThan(5);
+    expect(items.map((i) => i.name)).toContain('Spark plugs');
+    await database.serviceRecords.add({ carId: car.id!, itemId: items[0].id!, date: '2026-01-05', odometer: 132400, cost: 90 });
+
+    const backup = await exportBackup(database);
+    expect(backup.version).toBe(2);
+    const other = new HealthCarDb(`test-${Math.random()}`);
+    await restoreBackup(other, parseBackup(JSON.stringify(backup)));
+    expect(await other.serviceItems.toArray()).toEqual(items);
+    expect(await other.serviceRecords.toArray()).toEqual(await database.serviceRecords.toArray());
+  });
+
+  it('restores a version 1 backup and lets the default service items come back', async () => {
+    const v1 = JSON.stringify({ format: 'health-car-backup', version: 1, exportedAt: '2026-12-01T00:00:00Z', cars: [{ ...DEFAULT_CAR, id: 1, serviceSeeded: true }], fillups: [] });
+    await restoreBackup(database, parseBackup(v1));
+    const car = (await database.cars.get(1))!;
+    expect(car.serviceSeeded).toBe(false);
+    await ensureServiceItems(car, database);
+    expect(await database.serviceItems.count()).toBeGreaterThan(5);
   });
 
   it('rejects files that are not backups', () => {

@@ -13,6 +13,8 @@ export interface Car {
   currency: string;
   /** Flag a tank this many percent above the usual consumption. Defaults to 15. */
   alertThresholdPct?: number;
+  /** True once the default service items have been created for this car. */
+  serviceSeeded?: boolean;
 }
 
 export type AlertKind = 'spike' | 'drift';
@@ -68,4 +70,33 @@ export interface Summary {
   costPerKm: number | null;
   avgPricePerLitre: number | null;
   kmPerDay: number | null;
+}
+
+/** Something to service on a schedule: due at a km reading or a date, whichever comes first. */
+export interface ServiceItem {
+  id?: number;
+  carId: number;
+  name: string;
+  /** Every this many km. Empty when only time matters (brake fluid, inspection). */
+  intervalKm?: number;
+  /** Every this many months. Empty when only distance matters (tyre rotation). */
+  intervalMonths?: number;
+  /** Which built-in default this item came from, if any. */
+  preset?: string;
+  /** Sort position in lists. */
+  order?: number;
+}
+
+/** One time an item was done. A visit covering several items stores one record per item. */
+export interface ServiceRecord {
+  id?: number;
+  carId: number;
+  itemId: number;
+  /** Local date, YYYY-MM-DD. */
+  date: string;
+  /** Odometer in km when it was done, if known. */
+  odometer?: number;
+  cost?: number;
+  garage?: string;
+  note?: string;
 }

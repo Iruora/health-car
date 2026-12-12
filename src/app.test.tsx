@@ -160,7 +160,60 @@ describe('Layout and theme', () => {
   it('shows every section in the navigation', async () => {
     render(<App />);
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
-    for (const label of ['Fill-ups', 'Consumption', 'Car', 'Backup']) expect(nav.textContent).toContain(label);
+    for (const label of ['Fill-ups', 'Consumption', 'Service', 'Car']) expect(nav.textContent).toContain(label);
     expect(screen.getByLabelText('Add a fill-up')).toBeTruthy();
+  });
+});
+
+describe('Service reminders', () => {
+  afterEach(() => cleanup());
+  beforeEach(async () => {
+    await Promise.all([db.fillups.clear(), db.cars.clear(), db.serviceItems.clear(), db.serviceRecords.clear()]);
+    window.location.hash = '';
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+
+  it('starts with the default items, then logs a service and shows when it is next due', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByText('Service'));
+    expect(await screen.findByText('Not logged yet')).toBeTruthy();
+    fireEvent.click(await screen.findByText('Engine oil and filter'));
+    expect(await screen.findByText('Every (km)')).toBeTruthy();
+    fireEvent.click(screen.getByText('Log when it was done'));
+    fireEvent.input(await screen.findByLabelText('Odometer (km)'), { target: { value: '150000' } });
+    fireEvent.click(screen.getByText('Pollen filter'));
+    fireEvent.click(screen.getByText('Save service'));
+    await waitFor(async () => expect(await db.serviceRecords.count()).toBe(2));
+    expect(await screen.findByText('History')).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.svc-next-sub')?.textContent).toMatch(/At 170,000 km/));
+  });
+
+  it('shows an overdue item on the fill-ups screen and as a badge', async () => {
+    const { ensureCar, ensureServiceItems } = await import('./lib/db');
+    const car = await ensureCar();
+    await ensureServiceItems(car);
+    const fluid = (await db.serviceItems.toArray()).find((i) => i.name === 'Brake fluid')!;
+    await db.serviceRecords.add({ carId: car.id!, itemId: fluid.id!, date: '2020-01-01' });
+    render(<App />);
+    expect(await screen.findByText('Brake fluid is overdue')).toBeTruthy();
+    expect(screen.getByLabelText('1 need attention')).toBeTruthy();
+  });
+
+  it('edits an interval', async () => {
+    const { ensureCar, ensureServiceItems } = await import('./lib/db');
+    const car = await ensureCar();
+    await ensureServiceItems(car);
+    const oil = (await db.serviceItems.toArray()).find((i) => i.name === 'Engine oil and filter')!;
+    window.location.hash = `/service/${oil.id}`;
+    render(<App />);
+    fireEvent.input(await screen.findByLabelText('Every (km)'), { target: { value: '15 000' } });
+    fireEvent.click(screen.getByText('Save interval'));
+    await waitFor(async () => expect((await db.serviceItems.get(oil.id!))?.intervalKm).toBe(15000));
   });
 });
