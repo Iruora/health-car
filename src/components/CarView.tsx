@@ -23,6 +23,7 @@ export function CarView({ car, fillups }: { car: Car; fillups: Fillup[] }) {
     tankLitres: car.tankLitres ? String(car.tankLitres) : '',
     currency: car.currency,
     threshold: String(car.alertThresholdPct ?? 15),
+    engineLitres: car.engineLitres ? String(car.engineLitres) : '',
   });
   const [saved, setSaved] = useState(false);
   const set = (k: keyof typeof form) => (e: Event) => {
@@ -35,6 +36,7 @@ export function CarView({ car, fillups }: { car: Car; fillups: Fillup[] }) {
     const year = parseNumber(form.year);
     const tank = parseNumber(form.tankLitres);
     const threshold = parseNumber(form.threshold);
+    const engine = parseNumber(form.engineLitres);
     await db.cars.update(car.id!, {
       name: form.name.trim() || 'My car',
       make: form.make.trim(),
@@ -44,6 +46,7 @@ export function CarView({ car, fillups }: { car: Car; fillups: Fillup[] }) {
       tankLitres: tank ?? undefined,
       currency: form.currency.trim().toUpperCase() || 'EUR',
       alertThresholdPct: threshold && threshold >= 3 && threshold <= 100 ? threshold : 15,
+      engineLitres: engine && engine >= 0.6 && engine <= 8 ? engine : undefined,
     });
     setSaved(true);
   }
@@ -86,6 +89,10 @@ export function CarView({ car, fillups }: { car: Car; fillups: Fillup[] }) {
             <input inputMode="decimal" value={form.tankLitres} onInput={set('tankLitres')} />
           </label>
           <label class="field">
+            Engine size (litres)
+            <input inputMode="decimal" value={form.engineLitres} placeholder="1.25" onInput={set('engineLitres')} />
+          </label>
+          <label class="field">
             Currency
             <input value={form.currency} maxLength={3} onInput={set('currency')} />
           </label>
@@ -100,6 +107,10 @@ export function CarView({ car, fillups }: { car: Car; fillups: Fillup[] }) {
         </p>
         <p class="hint">
           The tank size is only used to flag a fill-up that looks too big. Check it in the owner's manual.
+        </p>
+        <p class="hint">
+          The engine size tunes the live fuel estimate when the car has no air-flow sensor. It's on the registration
+          document (1.25 or 1.4 for most 2009 Fiesta petrols).
         </p>
         <div class="actions end">
           {saved && (

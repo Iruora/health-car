@@ -27,3 +27,22 @@ export function useHashRoute(defaultRoute: string): [string, (r: string) => void
   }, []);
   return [route, (r: string) => (window.location.hash = `/${r}`)];
 }
+
+/** True while the media query matches, e.g. the car-mode or wide-screen layout. */
+export function useMedia(query: string): boolean {
+  const get = () => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches;
+  const [match, setMatch] = useState(get);
+  useEffect(() => {
+    const mq = window.matchMedia?.(query);
+    if (!mq) return;
+    const on = () => setMatch(mq.matches);
+    on();
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, [query]);
+  return match;
+}
+
+/** Same query as the car-mode block in styles.css: the head unit's wide, short landscape screen. */
+export const CAR_MODE = '(orientation: landscape) and (min-width: 800px) and (max-height: 760px) and (min-height: 450px)';
+export const WIDE = '(min-width: 1000px)';

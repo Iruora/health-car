@@ -85,7 +85,7 @@ describe('JSON backup', () => {
     await database.serviceRecords.add({ carId: car.id!, itemId: items[0].id!, date: '2026-01-05', odometer: 132400, cost: 90 });
 
     const backup = await exportBackup(database);
-    expect(backup.version).toBe(2);
+    expect(backup.version).toBe(3);
     const other = new HealthCarDb(`test-${Math.random()}`);
     await restoreBackup(other, parseBackup(JSON.stringify(backup)));
     expect(await other.serviceItems.toArray()).toEqual(items);
