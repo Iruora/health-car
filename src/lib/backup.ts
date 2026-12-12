@@ -1,9 +1,9 @@
-import type { Car, Fillup, ServiceItem, ServiceRecord } from './model';
+import type { Car, EngineScan, Fillup, ServiceItem, ServiceRecord, Trip } from './model';
 import { parseNumber } from './numbers';
 import type { HealthCarDb } from './db';
 
 export const BACKUP_FORMAT = 'health-car-backup';
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 
 export interface Backup {
   format: typeof BACKUP_FORMAT;
@@ -14,6 +14,9 @@ export interface Backup {
   /** Added in version 2. */
   serviceItems?: ServiceItem[];
   serviceRecords?: ServiceRecord[];
+  /** Added in version 3. */
+  trips?: Trip[];
+  scans?: EngineScan[];
 }
 
 export async function exportBackup(database: HealthCarDb, now = new Date()): Promise<Backup> {
@@ -25,6 +28,8 @@ export async function exportBackup(database: HealthCarDb, now = new Date()): Pro
     fillups: await database.fillups.toArray(),
     serviceItems: await database.serviceItems.toArray(),
     serviceRecords: await database.serviceRecords.toArray(),
+    trips: await database.trips.toArray(),
+    scans: await database.scans.toArray(),
   };
 }
 
@@ -47,7 +52,7 @@ export function parseBackup(text: string): Backup {
 
 /** Replaces everything in the database with the backup's contents. */
 export async function restoreBackup(database: HealthCarDb, backup: Backup): Promise<void> {
-  const tables = [database.cars, database.fillups, database.serviceItems, database.serviceRecords];
+  const tables = [database.cars, database.fillups, database.serviceItems, database.serviceRecords, database.trips, database.scans];
   await database.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
     // A version 1 backup has no service data: its cars get the default items again on next start.
@@ -58,6 +63,8 @@ export async function restoreBackup(database: HealthCarDb, backup: Backup): Prom
       await database.serviceItems.bulkAdd(backup.serviceItems!);
       await database.serviceRecords.bulkAdd(backup.serviceRecords ?? []);
     }
+    await database.trips.bulkAdd(backup.trips ?? []);
+    await database.scans.bulkAdd(backup.scans ?? []);
   });
 }
 

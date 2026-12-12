@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Car, Fillup, ServiceItem, ServiceRecord } from './model';
+import type { Car, EngineScan, Fillup, ServiceItem, ServiceRecord, Trip } from './model';
 import { presetsFor } from './service';
 
 export class HealthCarDb extends Dexie {
@@ -7,6 +7,8 @@ export class HealthCarDb extends Dexie {
   fillups!: EntityTable<Fillup, 'id'>;
   serviceItems!: EntityTable<ServiceItem, 'id'>;
   serviceRecords!: EntityTable<ServiceRecord, 'id'>;
+  trips!: EntityTable<Trip, 'id'>;
+  scans!: EntityTable<EngineScan, 'id'>;
 
   constructor(name = 'health-car') {
     super(name);
@@ -17,6 +19,10 @@ export class HealthCarDb extends Dexie {
     this.version(2).stores({
       serviceItems: '++id, carId',
       serviceRecords: '++id, carId, itemId, date',
+    });
+    this.version(3).stores({
+      trips: '++id, carId, startedAt',
+      scans: '++id, carId, at',
     });
   }
 }
@@ -30,6 +36,7 @@ export const DEFAULT_CAR: Car = {
   year: 2009,
   fuelType: 'petrol',
   tankLitres: 42,
+  engineLitres: 1.25,
   currency: 'EUR',
 };
 

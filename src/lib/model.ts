@@ -15,6 +15,8 @@ export interface Car {
   alertThresholdPct?: number;
   /** True once the default service items have been created for this car. */
   serviceSeeded?: boolean;
+  /** Engine size in litres, used to estimate fuel use from live engine data. */
+  engineLitres?: number;
 }
 
 export type AlertKind = 'spike' | 'drift';
@@ -99,4 +101,37 @@ export interface ServiceRecord {
   cost?: number;
   garage?: string;
   note?: string;
+}
+
+/** A drive recorded from live engine data. Figures marked "est." are estimates. */
+export interface Trip {
+  id?: number;
+  carId: number;
+  /** ISO timestamps. */
+  startedAt: string;
+  endedAt: string;
+  distanceKm: number;
+  durationS: number;
+  /** Estimated litres used, from air flow or manifold pressure. Absent for diesel. */
+  fuelL?: number;
+  maxCoolant?: number;
+  /** Once-a-second trace: seconds since start, and the readings at that moment. */
+  trace: { t: number[]; speed: (number | null)[]; rpm: (number | null)[]; coolant: (number | null)[]; lph: (number | null)[] };
+}
+
+/** One read of the engine computer's fault codes. */
+export interface EngineScan {
+  id?: number;
+  carId: number;
+  /** ISO timestamp. */
+  at: string;
+  mil: boolean;
+  stored: string[];
+  pending: string[];
+  /** Readiness monitors: name and whether it has completed. */
+  monitors: { name: string; complete: boolean }[];
+  /** Conditions recorded with the code that set the freeze frame, if any. */
+  freezeFrame?: { code: string; rpm?: number; speed?: number; coolant?: number; load?: number };
+  /** True when the codes were cleared right after this scan. */
+  cleared?: boolean;
 }

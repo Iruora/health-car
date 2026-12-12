@@ -16,10 +16,14 @@ import { needsAttention, type ServiceStatus } from './lib/service';
 import { buildIcs } from './lib/calendar';
 import { download } from './lib/backup';
 import { todayIso } from './lib/numbers';
+import { LiveAlerts, LiveView, liveSubtitle } from './components/LiveView';
+import { EngineCheckView } from './components/EngineCheckView';
+import { live, useLive } from './lib/obd/session';
 
 const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'log', label: 'Fill-ups', icon: 'fuel' },
   { id: 'stats', label: 'Consumption', icon: 'chart' },
+  { id: 'live', label: 'Live', icon: 'gauge' },
   { id: 'service', label: 'Service', icon: 'wrench' },
   { id: 'car', label: 'Car', icon: 'car' },
 ];
@@ -28,6 +32,7 @@ const TITLES: Record<string, string> = {
   log: 'Fill-ups',
   add: 'New fill-up',
   stats: 'Consumption',
+  live: 'Live',
   service: 'Service',
   car: 'Car',
   backup: 'Car',
@@ -61,6 +66,11 @@ export function App() {
   }, [car]);
 
   const service = useService(car, fillups);
+  const liveState = useLive();
+
+  useEffect(() => {
+    if (car) live.setCar(car);
+  }, [car]);
 
   if (!ready || !car) return <div class="loading">Loading…</div>;
 
@@ -72,10 +82,27 @@ export function App() {
 
   const itemStatus = route === 'service' && sub && sub !== 'new' ? service.statuses.find((x) => String(x.item.id) === sub) : undefined;
   const serviceMode = route !== 'service' ? null : sub === 'new' ? 'new' : itemStatus ? (action === 'done' ? 'done' : 'item') : 'list';
-  const title =
-    serviceMode === 'new' ? 'New service item' : serviceMode === 'done' ? 'Log a service' : serviceMode === 'item' ? itemStatus!.item.name : TITLES[route];
-  const pageSubtitle = serviceMode === 'done' ? itemStatus!.item.name : subtitle;
-  const backHref = route === 'add' ? '#/log' : serviceMode === 'done' ? `#/service/${sub}` : serviceMode === 'item' || serviceMode === 'new' ? '#/service' : null;
+  const engineCheck = route === 'live' && sub === 'check';
+  const title = engineCheck
+    ? 'Engine check'
+    : serviceMode === 'new'
+      ? 'New service item'
+      : serviceMode === 'done'
+        ? 'Log a service'
+        : serviceMode === 'item'
+          ? itemStatus!.item.name
+          : TITLES[route];
+  const pageSubtitle = route === 'live' ? (liveSubtitle(liveState) ?? subtitle) : serviceMode === 'done' ? itemStatus!.item.name : subtitle;
+  const backHref = engineCheck
+    ? '#/live'
+    : route === 'add'
+      ? '#/log'
+      : serviceMode === 'done'
+        ? `#/service/${sub}`
+        : serviceMode === 'item' || serviceMode === 'new'
+          ? '#/service'
+          : null;
+  const liveDot = liveState.phase === 'live' ? (liveState.alerts.some((a) => a.level === 'danger') ? 'danger' : liveState.alerts.length ? 'warn' : 'ok') : null;
 
   function exportCalendar(only?: ServiceStatus) {
     const list = only ? [only] : service.statuses;
@@ -93,6 +120,7 @@ export function App() {
           <a key={t.id} href={`#/${t.id}`} class="nav-item" aria-current={active === t.id ? 'page' : undefined}>
             <span class="nav-icon">
               <Icon name={t.icon} />
+              {t.id === 'live' && liveDot && <span class={`live-dot ${liveDot}`} aria-label={liveDot === 'ok' ? 'Connected' : 'Live alert'} />}
               {t.id === 'service' && attention.length > 0 && (
                 <span class={overdue.length ? 'badge danger' : 'badge'} aria-label={`${attention.length} need attention`}>
                   {attention.length}
@@ -137,7 +165,16 @@ export function App() {
         </header>
 
         <main class="content">
-          {route === 'add' ? (
+          {route !== 'live' && liveState.phase === 'live' && (
+            <div class="live-alerts-anywhere">
+              <LiveAlerts state={liveState} compact />
+            </div>
+          )}
+          {engineCheck ? (
+            <EngineCheckView car={car} />
+          ) : route === 'live' ? (
+            <LiveView car={car} />
+          ) : route === 'add' ? (
             <FillupForm car={car} fillups={fillups} onDone={() => go('log')} />
           ) : route === 'stats' ? (
             <StatsView car={car} fillups={fillups} />
