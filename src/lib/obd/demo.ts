@@ -20,20 +20,25 @@ export class DriveSim {
   at(now = Date.now()) {
     const t = (now - this.start) / 1000;
     const cycle = t % 120;
-    // 0-10 s stopped, 10-40 town, 40-90 faster road, 90-110 slowing, 110-120 stopped.
+    // Stop, pull away, town, brake, a faster road, coast, brake to a stop.
     let speed: number;
-    if (cycle < 10) speed = 0;
-    else if (cycle < 40) speed = 30 + 15 * Math.sin((cycle - 10) / 4) * Math.min(1, (cycle - 10) / 5);
-    else if (cycle < 90) speed = 85 + 8 * Math.sin(cycle / 6);
-    else if (cycle < 110) speed = 85 * (1 - (cycle - 90) / 20);
-    else speed = 0;
+    let phase: 'stop' | 'accel' | 'steady' | 'coast' | 'brake';
+    if (cycle < 8) [speed, phase] = [0, 'stop'];
+    else if (cycle < 20) [speed, phase] = [(50 * (cycle - 8)) / 12, 'accel'];
+    else if (cycle < 34) [speed, phase] = [50 + 8 * Math.sin((cycle - 20) / 2.2), 'steady'];
+    else if (cycle < 40) [speed, phase] = [50 - 5 * (cycle - 34), 'brake'];
+    else if (cycle < 55) [speed, phase] = [20 + (65 * (cycle - 40)) / 15, 'accel'];
+    else if (cycle < 88) [speed, phase] = [85 + 5 * Math.sin((cycle - 55) / 5), 'steady'];
+    else if (cycle < 96) [speed, phase] = [85 - 2.5 * (cycle - 88), 'coast'];
+    else if (cycle < 106) [speed, phase] = [65 - 6.5 * (cycle - 96), 'brake'];
+    else [speed, phase] = [0, 'stop'];
     speed = Math.max(0, speed);
     const gear = speed < 1 ? 0 : speed < 20 ? 1 : speed < 35 ? 2 : speed < 55 ? 3 : speed < 75 ? 4 : 5;
     const ratio = [0, 120, 70, 48, 36, 29][gear];
     const rpm = gear === 0 ? 820 + 20 * Math.sin(t) : Math.max(900, speed * ratio);
-    const accelerating = cycle > 10 && cycle < 45;
-    const load = gear === 0 ? 22 : Math.min(95, 25 + (accelerating ? 30 : 12) + 10 * Math.sin(t / 3));
-    const throttle = gear === 0 ? 0 : Math.max(5, load * 0.55);
+    const wobble = 6 * Math.sin(t / 3);
+    const load = gear === 0 ? 22 : phase === 'accel' ? 70 + wobble : phase === 'steady' ? 35 + wobble : 12;
+    const throttle = phase === 'accel' ? 45 + wobble : phase === 'steady' ? 18 + wobble / 2 : 0;
     const map = 30 + load * 0.7;
     // Warms up over the first ~3 minutes, then settles around 90 °C.
     const coolant = Math.min(90 + 1.5 * Math.sin(t / 40), 20 + t * 0.4);

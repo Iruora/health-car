@@ -5,6 +5,9 @@ import type { Car, Trip } from '../lib/model';
 import { bluetoothSupport } from '../lib/obd/ble';
 import { COOLANT_DANGER, COOLANT_WARN, type LiveAlert } from '../lib/obd/liveAlerts';
 import { chimeEnabled, live, setChimeEnabled, useLive, type LiveState, type Readings } from '../lib/obd/session';
+import { pictureOf } from '../lib/carPicture';
+import type { Motion } from '../lib/obd/motion';
+import { CarScene } from './CarScene';
 import { Icon } from './Icon';
 import { LiveChart, type LiveSeries } from './LiveChart';
 
@@ -238,53 +241,183 @@ function Dashboard({ state, car }: { state: LiveState; car: Car }) {
   );
 }
 
-/** The head unit: big numbers, few words, everything on one screen. */
+const VIEW_KEY = 'health-car:live-view';
+export type CarLiveView = 'car' | 'numbers';
+
+export function carLiveView(): CarLiveView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'numbers' ? 'numbers' : 'car';
+  } catch {
+    return 'car';
+  }
+}
+
+function saveCarLiveView(v: CarLiveView) {
+  try {
+    localStorage.setItem(VIEW_KEY, v);
+  } catch {
+    /* private mode */
+  }
+}
+
+const MOTION_LABEL: Record<Motion['kind'], string> = {
+  off: 'Engine off',
+  idle: 'Idling',
+  accelerating: 'Accelerating',
+  cruising: 'Cruising',
+  coasting: 'Coasting',
+  braking: 'Braking',
+};
+
+function gText(g: number) {
+  const v = Math.abs(g) < 0.005 ? 0 : g;
+  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}`;
+}
+
+function CarStatus({ state }: { state: LiveState }) {
+  return (
+    <div class={`car-live-status${state.phase === 'live' ? '' : ' off'}`}>
+      <i aria-hidden="true" />
+      {state.phase === 'live' ? 'Connected' : 'Not connected'}
+      {state.recording ? ` · recording trip · ${fmt(state.recording.distanceKm, 1)} km` : ''}
+      {state.demo ? ' · demo' : ''}
+    </div>
+  );
+}
+
+/** The head unit: big numbers, few words, everything on one screen. Numbers, or the car drawn moving. */
 function CarDashboard({ state, car }: { state: LiveState; car: Car }) {
+  const [view, setView] = useState<CarLiveView>(carLiveView);
+  const pick = (v: CarLiveView) => {
+    setView(v);
+    saveCarLiveView(v);
+  };
+  return (
+    <section class={`car-live${state.phase !== 'live' ? ' stale' : ''}`}>
+      {state.phase !== 'live' && <LostBanner state={state} />}
+      <LiveAlerts state={state} />
+      <div class="car-live-bar">
+        <CarStatus state={state} />
+        <div class="segmented car-live-switch" role="group" aria-label="Live view">
+          <button class={view === 'numbers' ? 'on' : ''} aria-pressed={view === 'numbers'} onClick={() => pick('numbers')}>
+            Numbers
+          </button>
+          <button class={view === 'car' ? 'on' : ''} aria-pressed={view === 'car'} onClick={() => pick('car')}>
+            Car
+          </button>
+        </div>
+      </div>
+      {view === 'car' ? <CarPictureGrid state={state} car={car} /> : <NumbersGrid state={state} car={car} />}
+    </section>
+  );
+}
+
+function NumbersGrid({ state, car }: { state: LiveState; car: Car }) {
   const r = state.readings;
   const avg = tripAverage(state);
   const fuelNow = r.lPer100 != null ? { v: fmt(r.lPer100, 1), u: 'L/100' } : { v: fmt(r.lph, 1), u: 'L/h' };
   const petrol = car.fuelType === 'petrol' || car.fuelType === 'lpg';
   return (
-    <section class={`car-live${state.phase !== 'live' ? ' stale' : ''}`}>
-      {state.phase !== 'live' && <LostBanner state={state} />}
-      <LiveAlerts state={state} />
-      <div class="car-live-grid">
-        <div class="card car-live-hero">
-          <div class={`car-live-status${state.phase === 'live' ? '' : ' off'}`}>
-            <i aria-hidden="true" />
-            {state.phase === 'live' ? 'Connected' : 'Not connected'}
-            {state.recording ? ` · recording trip · ${fmt(state.recording.distanceKm, 1)} km` : ''}
-            {state.demo ? ' · demo' : ''}
+    <div class="car-live-grid">
+      <div class="card car-live-hero">
+        <div class="car-speed">
+          <span class="num">{fmt(r.speed)}</span>
+          <span class="unit">km/h</span>
+        </div>
+        <div>
+          <div class="car-rpm">
+            <span>Engine speed</span>
+            <span class="num">
+              {fmt(r.rpm)} <small>rpm</small>
+            </span>
           </div>
+          <span class="bar rpm-bar" aria-hidden="true">
+            <i style={{ width: `${Math.min(100, ((r.rpm ?? 0) / RPM_MAX) * 100)}%` }} />
+          </span>
+        </div>
+      </div>
+      <div class="car-live-tiles">
+        <Tile label="Coolant" value={fmt(r.coolant)} unit="°C" tone={coolantTone(r.coolant)} />
+        {petrol ? <Tile label="Fuel now (est.)" value={fuelNow.v} unit={fuelNow.u} /> : <Tile label="Engine load" value={fmt(r.load)} unit="%" />}
+        <Tile label="Battery" value={fmt(r.battery, 1)} unit="V" tone={batteryTone(r)} />
+        {state.recording && petrol ? (
+          <Tile label="Trip average (est.)" value={fmt(avg, 1)} unit="L/100" />
+        ) : (
+          <Tile label="Fuel trim, long" value={signed(r.ltft)} unit="%" tone={trimTone(r.ltft)} />
+        )}
+        <RecordButton state={state} />
+      </div>
+    </div>
+  );
+}
+
+function CarPictureGrid({ state, car }: { state: LiveState; car: Car }) {
+  const r = state.readings;
+  const m = state.motion;
+  const petrol = car.fuelType === 'petrol' || car.fuelType === 'lpg';
+  const fuelNow = r.lPer100 != null ? { v: fmt(r.lPer100, 1), u: 'L/100' } : { v: fmt(r.lph, 1), u: 'L/h' };
+  const gear = m.gear == null ? '–' : String(m.gear);
+  const gPct = Math.min(50, (Math.abs(m.g) / 0.5) * 50);
+  const gTone = m.g >= 0.05 ? 'accel' : m.g <= -0.05 ? 'brake' : 'still';
+  return (
+    <div class="car-live-grid car-pic-grid">
+      <div class="card car-stage">
+        <div class="car-stage-head">
           <div class="car-speed">
             <span class="num">{fmt(r.speed)}</span>
             <span class="unit">km/h</span>
           </div>
-          <div>
-            <div class="car-rpm">
-              <span>Engine speed</span>
-              <span class="num">
-                {fmt(r.rpm)} <small>rpm</small>
-              </span>
-            </div>
-            <span class="bar rpm-bar" aria-hidden="true">
-              <i style={{ width: `${Math.min(100, ((r.rpm ?? 0) / RPM_MAX) * 100)}%` }} />
+          <div class="car-stage-side">
+            <span class={`motion-pill kind-${m.kind}`}>
+              <i aria-hidden="true" />
+              {MOTION_LABEL[m.kind]}
+            </span>
+            <span class="car-gear">
+              Gear <b class="num">{gear}</b> {m.gearsLearned < 3 && m.gear !== 'N' ? '(learning)' : '(est.)'}
             </span>
           </div>
         </div>
-        <div class="car-live-tiles">
-          <Tile label="Coolant" value={fmt(r.coolant)} unit="°C" tone={coolantTone(r.coolant)} />
-          {petrol ? <Tile label="Fuel now (est.)" value={fuelNow.v} unit={fuelNow.u} /> : <Tile label="Engine load" value={fmt(r.load)} unit="%" />}
-          <Tile label="Battery" value={fmt(r.battery, 1)} unit="V" tone={batteryTone(r)} />
-          {state.recording && petrol ? (
-            <Tile label="Trip average (est.)" value={fmt(avg, 1)} unit="L/100" />
-          ) : (
-            <Tile label="Fuel trim, long" value={signed(r.ltft)} unit="%" tone={trimTone(r.ltft)} />
-          )}
-          <RecordButton state={state} />
+        <CarScene picture={pictureOf(car)} readings={r} motion={m} />
+        <div class="g-meter">
+          <div class="g-meter-head">
+            <span>Braking ← g-force (est.) → Accelerating</span>
+            <span class={`num g-${gTone}`}>{gText(m.g)} g</span>
+          </div>
+          <span class="g-track" aria-hidden="true">
+            <i class="g-zero" />
+            <i class={`g-fill g-${gTone}`} style={{ left: m.g >= 0 ? '50%' : `${50 - gPct}%`, width: `${gPct}%` }} />
+          </span>
         </div>
       </div>
-    </section>
+      <div class="car-live-tiles car-pic-tiles">
+        <div class="live-tile car-pic-rpm">
+          <span class="label">Engine speed</span>
+          <span class="num">
+            {fmt(r.rpm)}
+            <small> rpm</small>
+          </span>
+          <span class="bar rpm-bar" aria-hidden="true">
+            <i style={{ width: `${Math.min(100, ((r.rpm ?? 0) / RPM_MAX) * 100)}%` }} />
+          </span>
+        </div>
+        <Tile label="Coolant" value={fmt(r.coolant)} unit="°C" tone={coolantTone(r.coolant)} />
+        <Tile label="Throttle" value={fmt(r.throttle)} unit="%" />
+        {petrol ? <Tile label="Fuel now (est.)" value={fuelNow.v} unit={fuelNow.u} /> : <Tile label="Engine load" value={fmt(r.load)} unit="%" />}
+        <Tile label="Battery" value={fmt(r.battery, 1)} unit="V" tone={batteryTone(r)} />
+        <RecordButton state={state} />
+        <p class="car-pic-legend">
+          <span>
+            <b>Measured:</b> speed, rpm, throttle, coolant, battery
+          </span>
+          <span>
+            <b>Estimated:</b> braking, g-force, gear, fuel use
+          </span>
+          <span>
+            <b>Not available yet:</b> lights, brake pedal, doors
+          </span>
+        </p>
+      </div>
+    </div>
   );
 }
 

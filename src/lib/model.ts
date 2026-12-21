@@ -17,6 +17,16 @@ export interface Car {
   serviceSeeded?: boolean;
   /** Engine size in litres, used to estimate fuel use from live engine data. */
   engineLitres?: number;
+  /** How the car is drawn on the Live tab's Car view. */
+  picture?: CarPicture;
+}
+
+export type BodyShape = 'hatchback' | 'saloon' | 'estate' | 'suv';
+
+export interface CarPicture {
+  body: BodyShape;
+  /** Paint colour, #rrggbb. */
+  paint: string;
 }
 
 export type AlertKind = 'spike' | 'drift';
