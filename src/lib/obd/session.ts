@@ -6,6 +6,7 @@ import { DemoTransport } from './demo';
 import { dtcFromBytes, parseDtcs } from './dtc';
 import { Elm327, ObdError } from './elm';
 import { DEFAULT_ENGINE_LITRES, fuelRateLph, lPer100 } from './fuel';
+import { loadGears, MotionTracker, saveGears, STILL, type Motion } from './motion';
 import { liveAlerts, type LiveAlert, type LiveAlertId } from './liveAlerts';
 import { decodeMonitorStatus, decodePid, parseVoltage, pidData, PIDS, request, supportedPids, type MonitorStatus, type PidKey } from './pids';
 import type { Transport } from './transport';
@@ -57,6 +58,8 @@ export interface LiveState {
   recording: Recording | null;
   alerts: LiveAlert[];
   dismissed: LiveAlertId[];
+  /** What the car is doing: braking, accelerating… Estimated from speed changes. */
+  motion: Motion;
 }
 
 export const HISTORY_MS = 5 * 60 * 1000;
@@ -65,7 +68,7 @@ const STATUS_EVERY_MS = 10000;
 const SAVE_TRIP_EVERY_MS = 30000;
 const CHIME_KEY = 'health-car:chime';
 
-const INITIAL: LiveState = { phase: 'idle', demo: false, readings: {}, rate: 0, history: [], recording: null, alerts: [], dismissed: [] };
+const INITIAL: LiveState = { phase: 'idle', demo: false, readings: {}, rate: 0, history: [], recording: null, alerts: [], dismissed: [], motion: STILL };
 
 /** Turns a Web Bluetooth or adapter error into something a person can act on. */
 export function explainError(e: unknown): string {
@@ -248,6 +251,10 @@ export class LiveSession {
     let timeouts = 0;
     let battery = true;
     const readings: Readings = {};
+    // Demo gears are kept apart so they never mix with what the real car taught.
+    const gearKey = this.state.demo ? -1 : this.car.id;
+    const tracker = new MotionTracker(loadGears(gearKey));
+    let lastGearSave = Date.now();
 
     while (runId === this.runId && this.state.phase === 'live') {
       const now = Date.now();
@@ -284,6 +291,11 @@ export class LiveSession {
         return;
       }
 
+      const motion = tracker.update(Date.now(), readings);
+      if (Date.now() - lastGearSave >= SAVE_TRIP_EVERY_MS) {
+        lastGearSave = Date.now();
+        saveGears(gearKey, tracker.gears);
+      }
       readings.lph = fuelRateLph(readings, this.car.engineLitres, this.car.fuelType);
       readings.lPer100 = lPer100(readings.lph, readings.speed);
       const t = Date.now();
@@ -299,7 +311,7 @@ export class LiveSession {
         answers = 0;
         rateFrom = t;
       }
-      this.updateAlerts({ ...readings }, history, recording, rate);
+      this.updateAlerts({ ...readings }, history, recording, rate, motion);
       if (recording && t - lastSave >= SAVE_TRIP_EVERY_MS) {
         lastSave = t;
         void this.saveTrip();
@@ -309,14 +321,14 @@ export class LiveSession {
     }
   }
 
-  private updateAlerts(readings: Readings, history: HistoryPoint[], recording: Recording | null, rate: number) {
+  private updateAlerts(readings: Readings, history: HistoryPoint[], recording: Recording | null, rate: number, motion: Motion) {
     const alerts = liveAlerts({ ...readings, mil: this.state.status?.mil, dtcCount: this.state.status?.dtcCount });
     const before = new Set(this.state.alerts.map((a) => a.id));
     const fresh = alerts.filter((a) => !before.has(a.id));
     if (fresh.length) chime(fresh.some((a) => a.level === 'danger') ? 'danger' : 'warn');
     // An alert dismissed and then cleared can come back later.
     const dismissed = this.state.dismissed.filter((id) => alerts.some((a) => a.id === id));
-    this.set({ readings, history, recording, rate, alerts, dismissed });
+    this.set({ readings, history, recording, rate, alerts, dismissed, motion });
   }
 
   dismiss(id: LiveAlertId) {

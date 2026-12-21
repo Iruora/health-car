@@ -4,6 +4,8 @@ import type { Car, Fillup, FuelType } from '../lib/model';
 import { BackupView } from './BackupView';
 import { parseNumber } from '../lib/numbers';
 import { setThemePref, useTheme, type ThemePref } from '../lib/theme';
+import { BODIES, BODY_ORDER, PAINTS, pictureOf } from '../lib/carPicture';
+import { CarThumb } from './CarScene';
 import { Icon } from './Icon';
 
 const THEMES: [ThemePref, string][] = [
@@ -125,6 +127,8 @@ export function CarView({ car, fillups }: { car: Car; fillups: Fillup[] }) {
         </div>
       </form>
 
+      <CarPictureCard car={car} />
+
       <div class="card form-wrap">
         <h2>Appearance</h2>
         <div class="segmented" role="group" aria-label="Theme">
@@ -141,5 +145,46 @@ export function CarView({ car, fillups }: { car: Car; fillups: Fillup[] }) {
         <BackupView car={car} fillups={fillups} />
       </div>
     </section>
+  );
+}
+
+/** How this car is drawn on the head unit's Live tab. Each car keeps its own. */
+function CarPictureCard({ car }: { car: Car }) {
+  const pic = pictureOf(car);
+  // Read the stored picture inside the transaction, so two quick taps don't undo each other.
+  const save = (patch: Partial<typeof pic>) =>
+    db.transaction('rw', db.cars, async () => {
+      const fresh = await db.cars.get(car.id!);
+      await db.cars.update(car.id!, { picture: { ...pictureOf(fresh ?? car), ...patch } });
+    });
+  const paintName = PAINTS.find((p) => p.hex === pic.paint)?.name ?? 'Custom';
+  return (
+    <div class="card form-wrap car-picture">
+      <h2>Car picture</h2>
+      <p class="hint">Shown moving on the Live tab's Car view in the car. Pick the shape closest to yours.</p>
+      <div class="picture-shapes" role="group" aria-label="Body shape">
+        {BODY_ORDER.map((b) => (
+          <button key={b} type="button" class="picture-shape" aria-pressed={pic.body === b} onClick={() => save({ body: b })}>
+            <CarThumb picture={{ body: b, paint: pic.paint }} />
+            <strong>{BODIES[b].label}</strong>
+            <small>{BODIES[b].examples}</small>
+          </button>
+        ))}
+      </div>
+      <h3 class="picture-sub">Paint colour · {paintName}</h3>
+      <div class="picture-paints" role="group" aria-label="Paint colour">
+        {PAINTS.map((p) => (
+          <button
+            key={p.hex}
+            type="button"
+            class="paint-swatch"
+            style={{ background: p.hex }}
+            aria-label={p.name}
+            aria-pressed={pic.paint === p.hex}
+            onClick={() => save({ paint: p.hex })}
+          />
+        ))}
+      </div>
+    </div>
   );
 }

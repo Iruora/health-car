@@ -734,7 +734,7 @@ button.row:hover { background: var(--surface-2); }
 
 /* Car mode: one screen, big numbers */
 .car-live { display: flex; flex-direction: column; gap: 16px; }
-.car-live-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; min-height: calc(100dvh - 140px); }
+.car-live-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; min-height: calc(100dvh - 210px); }
 .car-live-hero { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 22px 28px; }
 .car-live-status { display: flex; align-items: center; gap: 10px; color: var(--ok); font-weight: 600; }
 .car-live-status i { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); }
@@ -763,3 +763,77 @@ button.row:hover { background: var(--surface-2); }
   .dtc-code { font-size: 1.3rem; }
   .engine-buttons .btn { min-height: 64px; }
 }
+
+/* ---------- Live: the car drawn moving (head unit) ---------- */
+.car-live-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.car-live-switch button { min-height: 48px; padding: 0 26px; font-size: 1rem; }
+.car-pic-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.car-stage { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 18px 24px; min-width: 0; }
+.car-stage-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.car-stage .car-speed .num { font-size: clamp(3.5rem, 12vh, 6rem); }
+.car-stage .car-speed .unit { padding-bottom: 8px; }
+.car-stage-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.motion-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: 20px; font-weight: 700; background: var(--surface-2); color: var(--muted); }
+.motion-pill i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+.motion-pill.kind-accelerating { background: var(--accent-soft); color: var(--on-accent-soft); }
+.motion-pill.kind-cruising { background: var(--ok-bg); color: var(--ok); }
+.motion-pill.kind-braking { background: var(--danger-bg); color: var(--danger); }
+.motion-pill.kind-coasting { background: var(--warn-bg); color: var(--warn); }
+.car-gear { color: var(--muted); font-size: 0.9rem; }
+.car-gear b { font-size: 1.3rem; color: var(--text); margin: 0 2px; }
+.car-scene { width: 100%; flex: 1 1 auto; min-height: 0; display: block; overflow: visible; }
+.cs-road { stroke: var(--border); stroke-width: 3; }
+.cs-dash { stroke-dasharray: 26 18; animation: cs-road 0.6s linear infinite; }
+.kind-off .cs-dash, .kind-idle .cs-dash { animation: none; }
+.cs-streaks { stroke: var(--muted); stroke-width: 3; stroke-linecap: round; transition: opacity 0.4s; }
+.cs-body { transform-origin: 330px 196px; transition: transform 0.45s ease-out; }
+.cs-fade, .cs-exhaust { transition: opacity 0.35s; }
+.cs-tail { transition: fill 0.2s; }
+.cs-exhaust { fill: var(--muted); }
+.cs-exhaust circle { animation: cs-puff 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.cs-exhaust circle:nth-child(2) { animation-delay: 0.45s; }
+.cs-exhaust circle:nth-child(3) { animation-delay: 0.9s; }
+.cs-beam { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 6; opacity: 0.55; }
+.cs-spokes { transform-box: fill-box; transform-origin: center; }
+.cs-spokes.spinning { animation: cs-spin 1s linear infinite; }
+.cs-arrow { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.cs-arrow.accel { stroke: var(--accent); }
+.cs-arrow.brake { stroke: var(--danger); }
+.cs-note { font: 500 15px var(--font); fill: var(--muted); }
+.cs-note.brake, .cs-note.heat-hot { fill: var(--danger); }
+.cs-note.heat-warm { fill: var(--warn); }
+.cs-note.heat-cold { fill: var(--accent); }
+@keyframes cs-spin { to { transform: rotate(360deg); } }
+@keyframes cs-road { to { stroke-dashoffset: 44; } }
+@keyframes cs-puff { from { transform: translate(0, 0) scale(0.7); } to { transform: translate(-14px, -6px) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) {
+  .cs-spokes.spinning, .cs-dash, .cs-exhaust circle { animation: none; }
+  .cs-body { transition: none; }
+}
+.g-meter { display: flex; flex-direction: column; gap: 8px; }
+.g-meter-head { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: 0.95rem; gap: 12px; }
+.g-meter-head .num { font-size: 1.5rem; font-weight: 600; color: var(--muted); }
+.g-track { position: relative; height: 16px; border-radius: 8px; background: var(--surface-2); display: block; }
+.g-zero { position: absolute; left: 50%; top: -4px; width: 2px; height: 24px; background: var(--muted); }
+.g-fill { position: absolute; top: 0; height: 16px; border-radius: 8px; transition: left 0.3s, width 0.3s; }
+.g-accel { color: var(--accent) !important; background: var(--accent); }
+.g-brake { color: var(--danger) !important; background: var(--danger); }
+.g-meter-head .g-accel, .g-meter-head .g-brake { background: none; }
+.car-pic-tiles { grid-template-rows: auto repeat(2, minmax(0, 1fr)) auto auto; gap: 14px; }
+.car-pic-tiles .live-tile .num { font-size: clamp(1.9rem, 6vh, 2.8rem); }
+.car-pic-rpm { grid-column: 1 / -1; gap: 10px; }
+.car-pic-legend { grid-column: 1 / -1; margin: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--muted); }
+.car-pic-legend b { color: var(--text-2); font-weight: 600; }
+
+/* ---------- Car tab: car picture ---------- */
+.picture-shapes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 720px) { .picture-shapes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.picture-shape { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 10px 12px; border-radius: 18px; border: 2px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
+.picture-shape[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+.picture-shape strong { font-size: 1rem; }
+.picture-shape small { color: var(--muted); font-size: 0.8rem; }
+.car-thumb { width: 100%; height: auto; display: block; }
+.picture-paints { display: flex; flex-wrap: wrap; gap: 12px; }
+.paint-swatch { width: var(--tap); height: var(--tap); border-radius: 50%; border: 3px solid var(--border); box-shadow: inset 0 0 0 2px var(--surface); cursor: pointer; }
+.paint-swatch[aria-pressed='true'] { border-color: var(--accent); }
+.picture-sub { margin: 6px 0 0; font-size: 0.95rem; font-weight: 600; }
